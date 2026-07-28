@@ -21,6 +21,7 @@ import {
   mergeProfiles,
   resolveProfileModel,
 } from "./profiles.ts";
+import { reconcileAgentStatus } from "./status.ts";
 
 const STATE_ENTRY = "persistent-subagent-state";
 const RESULT_LIMIT = 50 * 1024;
@@ -395,7 +396,15 @@ export default function persistentSubagents(pi: ExtensionAPI) {
         let contextUsage: unknown;
         if (agent.client) {
           try {
-            contextUsage = (await agent.client.getSessionStats()).contextUsage;
+            const [stats, state] = await Promise.all([
+              agent.client.getSessionStats(),
+              agent.client.getState(),
+            ]);
+            contextUsage = stats.contextUsage;
+            if (reconcileAgentStatus(agent, state)) {
+              persist(agent);
+              statusChanged = true;
+            }
           } catch (error) {
             agent.status = "failed";
             agent.error = error instanceof Error ? error.message : String(error);
@@ -422,7 +431,10 @@ export default function persistentSubagents(pi: ExtensionAPI) {
       const agent = await requireLive(params.id);
       const result = await agent.client!.getLastAssistantText();
       if (result) agent.lastResult = result;
+      const state = await agent.client!.getState();
+      const reconciled = reconcileAgentStatus(agent, state);
       persist(agent);
+      if (reconciled) emitStatus();
       return {
         content: [{ type: "text", text: truncate(result || "(no assistant output yet)") }],
         details: publicAgent(agent),

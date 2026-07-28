@@ -10,8 +10,6 @@
   "files": [
     "extensions",
     "skills",
-    "bootstrap",
-    "scripts",
     "README.md"
   ],
   "scripts": {

@@ -15,11 +15,8 @@ Orca-specific extensions are intentionally not included.
 
 Standard profiles are bundled under `extensions/mld-persistent-subagents/agents/`. Additional machine-local profiles are discovered from `~/.pi/agent/agents/*.md`. A local profile whose frontmatter `name` matches a bundled profile replaces the bundled profile completely.
 
-Concrete model choices are machine-local. Copy the example and edit it on each machine:
-
-```bash
-cp bootstrap/subagents.json.example ~/.pi/agent/subagents.json
-```
+Concrete model choices are machine-local and are managed in
+`~/dotfiles/.pi/agent/subagents.json`.
 
 Model resolution order is:
 
@@ -30,23 +27,21 @@ Model resolution order is:
 
 `subagents.json` should contain model IDs only, never credentials.
 
-## Bootstrap
+## Installation and configuration
 
-Preview changes:
+Runtime setup is managed by the companion dotfiles repository, not by scripts in
+this package. It Stows `~/.pi/agent/settings.json` and
+`~/.pi/agent/subagents.json` from `~/dotfiles/.pi/agent/`.
 
-```bash
-./scripts/bootstrap.sh --dry-run
+The managed settings install this package from its public Git URL:
+
+```json
+"https://github.com/mlawd/pi-kit"
 ```
 
-Install the local checkout and declared third-party packages:
-
-```bash
-./scripts/bootstrap.sh
-```
-
-The installed orchestration extension injects the activation guidance into the parent Pi session; no global `AGENTS.md` symlink is required. Bootstrap removes only a legacy symlink that points to this checkout's former `bootstrap/AGENTS.md`; regular files and unrelated symlinks are left unchanged.
-
-The bootstrap script respects `PI_CODING_AGENT_DIR`.
+Pi loads the package and its declared extensions and skills from `settings.json`.
+The installed orchestration extension injects its activation guidance into the
+parent session; no global `AGENTS.md` symlink is required.
 
 ## Validation
 

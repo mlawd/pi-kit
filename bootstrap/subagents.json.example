@@ -1,9 +1,0 @@
-{
-  "defaultModel": "openai-codex/gpt-5.6-luna",
-  "models": {
-    "explorer": "openai-codex/gpt-5.6-luna",
-    "reviewer": "openai-codex/gpt-5.6-sol",
-    "verifier": "openai-codex/gpt-5.6-luna",
-    "worker": "openai-codex/gpt-5.6-terra"
-  }
-}
