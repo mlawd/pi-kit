@@ -3,7 +3,8 @@ name: orchestrate
 description: >
   Mandatory phased workflow for every task that may change code or repository
   files. Gather context, plan, obtain explicit approval, implement, validate,
-  and run a bounded reviewer loop.
+  and run a bounded reviewer loop. The agent must load this skill before
+  writing or editing repository files.
 ---
 
 # Orchestrate Code Changes
@@ -36,6 +37,23 @@ After delegating work, wait for its completion notification or result. Do not
 use shell `sleep`, repeated status polling, or timer loops to wait. Use a status
 check only when a completion notification appears to be missing, and send a
 follow-up only when the result needs clarification or remediation.
+
+## Persistent specialist delegation
+
+When persistent specialist subagents are available, use them as follows:
+
+- Start one stable `explorer` instance for repository discovery and reuse it for
+  related investigations. Give it focused questions and ask for paths, callers,
+  dependencies, tests, and unresolved questions.
+- Start one stable `reviewer` instance for code reviews. Give it the exact scope,
+  changed files, diff, intended behavior, and validation result. Reuse it for
+  follow-up reviews after remediation.
+- Start one stable `verifier` instance for post-implementation validation. Ask
+  it to run independent project-appropriate checks and return only the required
+  validation status contract.
+- Use distinct instances when work must happen concurrently. Exploration and
+  review agents are read-only; keep implementation and file edits in the parent
+  unless a write-capable worker is explicitly delegated.
 
 ## Phase 1: Context Gathering
 

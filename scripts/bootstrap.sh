@@ -4,21 +4,18 @@ set -euo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 agent_dir=${PI_CODING_AGENT_DIR:-"$HOME/.pi/agent"}
 dry_run=false
-force=false
 
 usage() {
   cat <<'EOF'
-Usage: scripts/bootstrap.sh [--dry-run] [--force]
+Usage: scripts/bootstrap.sh [--dry-run]
 
   --dry-run  Print the operations without changing the filesystem or Pi settings.
-  --force    Back up and replace a conflicting global AGENTS.md symlink target.
 EOF
 }
 
 while (($#)); do
   case "$1" in
     --dry-run) dry_run=true ;;
-    --force) force=true ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -48,26 +45,14 @@ while IFS= read -r package; do
   run pi install "$package"
 done < "$repo_root/bootstrap/packages.txt"
 
-source_agents="$repo_root/bootstrap/AGENTS.md"
+legacy_agents="$repo_root/bootstrap/AGENTS.md"
 target_agents="$agent_dir/AGENTS.md"
 
-if [[ -L "$target_agents" && "$(readlink "$target_agents")" == "$source_agents" ]]; then
-  echo "AGENTS.md already links to pi-kit"
+if [[ -L "$target_agents" && "$(readlink "$target_agents")" == "$legacy_agents" ]]; then
+  run rm "$target_agents"
+  echo "Removed the legacy pi-kit AGENTS.md symlink"
 elif [[ -e "$target_agents" || -L "$target_agents" ]]; then
-  if ! $force; then
-    echo "$target_agents already exists; rerun with --force after reviewing it" >&2
-    exit 1
-  fi
-  if $dry_run; then
-    backup_dir="$agent_dir/pi-kit-backup.<unique>"
-  else
-    backup_dir=$(mktemp -d "$agent_dir/pi-kit-backup.XXXXXXXXXX")
-  fi
-  backup="$backup_dir/AGENTS.md"
-  run mv "$target_agents" "$backup"
-  run ln -s "$source_agents" "$target_agents"
-else
-  run ln -s "$source_agents" "$target_agents"
+  echo "$target_agents left unchanged; pi-kit no longer manages it"
 fi
 
 if [[ ! -e "$agent_dir/subagents.json" ]]; then

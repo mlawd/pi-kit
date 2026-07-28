@@ -26,9 +26,10 @@
   },
   "pi": {
     "extensions": [
-      "./extensions/persistent-subagents/index.ts",
-      "./extensions/status-line.ts",
-      "./extensions/subagent-monitor.ts"
+      "./extensions/mld-orchestration.ts",
+      "./extensions/mld-persistent-subagents/index.ts",
+      "./extensions/mld-status-line.ts",
+      "./extensions/mld-subagent-monitor.ts"
     ],
     "skills": [
       "./skills/orchestrate"

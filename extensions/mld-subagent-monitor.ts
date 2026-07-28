@@ -493,7 +493,7 @@ export default function subagentMonitor(pi: ExtensionAPI) {
 		if (!ctx || ctx.mode !== "tui") return;
 		if (runningAgents.length > 0 && !installed) {
 			ctx.ui.setWidget(
-				"persistent-subagents",
+				"mld-persistent-subagents",
 				(widgetTui) => {
 					tui = widgetTui;
 					return new Monitor();
@@ -502,14 +502,14 @@ export default function subagentMonitor(pi: ExtensionAPI) {
 			);
 			installed = true;
 		} else if (runningAgents.length === 0 && installed) {
-			ctx.ui.setWidget("persistent-subagents", undefined);
+			ctx.ui.setWidget("mld-persistent-subagents", undefined);
 			installed = false;
 		}
 		syncTimer();
 		refresh();
 	};
 
-	pi.events.on("persistent-subagents:status", (data) => {
+	pi.events.on("mld-persistent-subagents:status", (data) => {
 		const event = data as SubagentStatusEvent;
 		knownAgents = [...(event.agents ?? [])].sort((a, b) => a.id.localeCompare(b.id));
 		runningAgents = knownAgents.filter((agent) => agent.status === "starting" || agent.status === "running");
@@ -528,7 +528,7 @@ export default function subagentMonitor(pi: ExtensionAPI) {
 		closeViewer();
 		timer = undefined;
 		viewerTimer = undefined;
-		if (ctx && installed) ctx.ui.setWidget("persistent-subagents", undefined);
+		if (ctx && installed) ctx.ui.setWidget("mld-persistent-subagents", undefined);
 		ctx = undefined;
 		tui = undefined;
 		knownAgents = [];

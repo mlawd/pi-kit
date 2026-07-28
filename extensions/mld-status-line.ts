@@ -62,7 +62,7 @@ export default function (pi: ExtensionAPI) {
 		refresh();
 	};
 
-	pi.events.on("persistent-subagents:status", (data) => {
+	pi.events.on("mld-persistent-subagents:status", (data) => {
 		const event = data as SubagentStatusEvent;
 		runningSubagents = (event.agents ?? [])
 			.filter((agent) => agent.status === "starting" || agent.status === "running")

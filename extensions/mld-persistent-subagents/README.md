@@ -50,6 +50,6 @@ By default, a completed subagent result is handed back to the parent as a hidden
 
 Each instance handles one active stream. Use separate names such as `reviewer-security` and `reviewer-performance` for parallel work.
 
-The companion global extension `~/.pi/agent/extensions/subagent-monitor.ts` displays running agents in an animated widget above the editor. The compact footer also shows active agent names.
+The companion global extension `~/.pi/agent/extensions/mld-subagent-monitor.ts` displays running agents in an animated widget above the editor. The compact footer also shows active agent names.
 
 Run `/reload` after changing the extension, monitor, or profiles.

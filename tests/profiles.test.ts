@@ -11,7 +11,7 @@ import {
   mergeProfiles,
   resolveProfileModel,
   type AgentProfile,
-} from "../extensions/persistent-subagents/profiles.ts";
+} from "../extensions/mld-persistent-subagents/profiles.ts";
 
 function parseFrontmatter(content: string) {
   const match = content.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
@@ -52,7 +52,7 @@ test("loads valid profiles and ignores malformed files", () => {
 });
 
 test("bundles the standard model-agnostic profiles", () => {
-  const bundledDir = fileURLToPath(new URL("../extensions/persistent-subagents/agents", import.meta.url));
+  const bundledDir = fileURLToPath(new URL("../extensions/mld-persistent-subagents/agents", import.meta.url));
   const bundled = loadProfilesFromDirectory(bundledDir, parseFrontmatter);
 
   assert.deepEqual(bundled.map((item) => item.name), ["explorer", "reviewer", "verifier", "worker"]);

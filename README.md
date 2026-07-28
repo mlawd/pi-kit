@@ -13,7 +13,7 @@ Orca-specific extensions are intentionally not included.
 
 ## Agent profiles and models
 
-Standard profiles are bundled under `extensions/persistent-subagents/agents/`. Additional machine-local profiles are discovered from `~/.pi/agent/agents/*.md`. A local profile whose frontmatter `name` matches a bundled profile replaces the bundled profile completely.
+Standard profiles are bundled under `extensions/mld-persistent-subagents/agents/`. Additional machine-local profiles are discovered from `~/.pi/agent/agents/*.md`. A local profile whose frontmatter `name` matches a bundled profile replaces the bundled profile completely.
 
 Concrete model choices are machine-local. Copy the example and edit it on each machine:
 
@@ -38,13 +38,13 @@ Preview changes:
 ./scripts/bootstrap.sh --dry-run
 ```
 
-Install the local checkout and declared third-party packages, and link the global instructions:
+Install the local checkout and declared third-party packages:
 
 ```bash
 ./scripts/bootstrap.sh
 ```
 
-If `~/.pi/agent/AGENTS.md` already exists, bootstrap refuses to replace it. Review the difference, then rerun with `--force`; the existing file is moved into a uniquely named `pi-kit-backup.*` directory first.
+The installed orchestration extension injects the activation guidance into the parent Pi session; no global `AGENTS.md` symlink is required. Bootstrap removes only a legacy symlink that points to this checkout's former `bootstrap/AGENTS.md`; regular files and unrelated symlinks are left unchanged.
 
 The bootstrap script respects `PI_CODING_AGENT_DIR`.
 

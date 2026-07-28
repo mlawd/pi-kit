@@ -112,7 +112,7 @@ export default function persistentSubagents(pi: ExtensionAPI) {
   let shuttingDown = false;
 
   function emitStatus(): void {
-    pi.events.emit("persistent-subagents:status", {
+    pi.events.emit("mld-persistent-subagents:status", {
       agents: [...agents.values()].map((agent) => ({
         id: agent.id,
         profile: agent.profile,
