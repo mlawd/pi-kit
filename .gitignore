@@ -1,0 +1,15 @@
+node_modules/
+coverage/
+*.tgz
+.DS_Store
+
+# Machine-local configuration
+settings.local.json
+subagents.json
+
+# Runtime and secret material must never enter this repository
+auth.json
+sessions/
+trust.json
+models-store.json
+pi-debug.log

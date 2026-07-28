@@ -1,0 +1,55 @@
+# Persistent Subagents
+
+A global Pi extension that manages reusable specialist agents as long-lived Pi RPC sessions.
+
+## Profiles
+
+Standard profiles are bundled in `agents/*.md` beside the extension. Additional machine-local profiles are loaded from `~/.pi/agent/agents/*.md`; a local profile with the same frontmatter `name` replaces the bundled profile.
+
+Profiles use Markdown with YAML frontmatter:
+
+```markdown
+---
+name: explorer
+description: Persistent read-only explorer
+tools: read, grep, find, ls, bash
+thinking: medium
+---
+
+Agent system instructions go here.
+```
+
+Concrete models are configured separately in `~/.pi/agent/subagents.json`:
+
+```json
+{
+  "defaultModel": "provider/fallback-model",
+  "models": {
+    "explorer": "provider/explorer-model",
+    "worker": "provider/worker-model"
+  }
+}
+```
+
+Resolution order is the profile-specific mapping, `defaultModel`, legacy `model:` frontmatter, then the child Pi default.
+
+## Tools
+
+- `subagent_start` — start or reconnect a named instance
+- `subagent_send` — prompt, steer, or queue a follow-up
+- `subagent_status` — inspect active and dormant instances
+- `subagent_read` — retrieve latest output
+- `subagent_abort` — abort work while preserving context
+- `subagent_compact` — compact a long-lived context
+- `subagent_reset` — create a fresh context for the same instance
+- `subagent_stop` — stop and optionally forget an instance
+
+Instances retain one child conversation and session file. Instance mappings are stored in the parent Pi session and can reconnect after extension reloads or parent restarts.
+
+By default, a completed subagent result is handed back to the parent as a hidden follow-up message. The result enters the main agent's context and wakes it without rendering the full response in the chat. Persistent `subagent_*` tool calls and results also use empty TUI renderers, so orchestration stays out of the chat window while remaining available to the main agent and session. Start an instance with `notify: false` to disable automatic handoff and retrieve its result manually with `subagent_read`.
+
+Each instance handles one active stream. Use separate names such as `reviewer-security` and `reviewer-performance` for parallel work.
+
+The companion global extension `~/.pi/agent/extensions/subagent-monitor.ts` displays running agents in an animated widget above the editor. The compact footer also shows active agent names.
+
+Run `/reload` after changing the extension, monitor, or profiles.

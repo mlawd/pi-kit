@@ -1,0 +1,4 @@
+# Third-party Pi packages installed globally by scripts/bootstrap.sh
+npm:@narumitw/pi-lsp
+npm:@arvoretech/pi-git-review
+npm:pi-diff-review

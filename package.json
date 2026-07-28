@@ -1,0 +1,37 @@
+{
+  "name": "pi-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Private portable Pi extensions, skills, and agent profiles",
+  "keywords": [
+    "pi-package"
+  ],
+  "type": "module",
+  "files": [
+    "extensions",
+    "skills",
+    "bootstrap",
+    "scripts",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.ts",
+    "check": "./scripts/check.sh"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/persistent-subagents/index.ts",
+      "./extensions/status-line.ts",
+      "./extensions/subagent-monitor.ts"
+    ],
+    "skills": [
+      "./skills/orchestrate"
+    ]
+  }
+}
