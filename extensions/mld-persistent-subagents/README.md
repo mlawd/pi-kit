@@ -19,19 +19,30 @@ thinking: medium
 Agent system instructions go here.
 ```
 
-Concrete models are configured separately in `~/.pi/agent/subagents.json`:
+Agent settings are configured separately in `~/.pi/agent/pi-kit.json`:
 
 ```json
 {
-  "defaultModel": "provider/fallback-model",
-  "models": {
-    "explorer": "provider/explorer-model",
-    "worker": "provider/worker-model"
+  "main": {
+    "model": "provider/main-model",
+    "thinking": "high"
+  },
+  "agents": {
+    "explorer": {
+      "model": "provider/explorer-model",
+      "thinking": "medium"
+    },
+    "worker": {
+      "model": "provider/worker-model",
+      "thinking": "high"
+    }
   }
 }
 ```
 
-Resolution order is the profile-specific mapping, `defaultModel`, legacy `model:` frontmatter, then the child Pi default.
+`main` configures the parent Pi session. For each agent, configured `model` and
+`thinking` values take precedence over legacy profile frontmatter. Omitted
+values fall back to that frontmatter, then to the child Pi defaults.
 
 ## Tools
 

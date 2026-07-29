@@ -15,23 +15,37 @@ Orca-specific extensions are intentionally not included.
 
 Standard profiles are bundled under `extensions/mld-persistent-subagents/agents/`. Additional machine-local profiles are discovered from `~/.pi/agent/agents/*.md`. A local profile whose frontmatter `name` matches a bundled profile replaces the bundled profile completely.
 
-Concrete model choices are machine-local and are managed in
-`~/dotfiles/.pi/agent/subagents.json`.
+Agent settings are machine-local and are managed in
+`~/dotfiles/.pi/agent/pi-kit.json`:
 
-Model resolution order is:
+```json
+{
+  "main": {
+    "model": "provider/main-model",
+    "thinking": "high"
+  },
+  "agents": {
+    "explorer": {
+      "model": "provider/explorer-model",
+      "thinking": "medium"
+    }
+  }
+}
+```
 
-1. `models[profileName]` in `subagents.json`
-2. `defaultModel` in `subagents.json`
-3. Legacy `model:` profile frontmatter
-4. The child Pi process's normal default model
-
-`subagents.json` should contain model IDs only, never credentials.
+`main` enforces the parent Pi session's model and thinking level whenever a
+session starts, reloads, resumes, or forks. If its model is unavailable or
+unauthenticated, Pi keeps the current model and shows a warning. For each
+entry in `agents`, configured `model` and `thinking` values take precedence
+over legacy profile frontmatter; omitted values continue to use that
+frontmatter and then Pi's normal child defaults. `pi-kit.json` must never
+contain credentials.
 
 ## Installation and configuration
 
 Runtime setup is managed by the companion dotfiles repository, not by scripts in
 this package. It Stows `~/.pi/agent/settings.json` and
-`~/.pi/agent/subagents.json` from `~/dotfiles/.pi/agent/`.
+`~/.pi/agent/pi-kit.json` from `~/dotfiles/.pi/agent/`.
 
 The managed settings install this package from its public Git URL:
 

@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
   getAgentDir,
   parseFrontmatter,
@@ -13,13 +13,13 @@ import {
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Container } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import type { AgentProfile } from "./profiles.ts";
+import type { AgentConfig, AgentProfile } from "./profiles.ts";
 import {
   findProfile as findProfileByName,
   loadProfilesFromDirectory,
-  loadSubagentConfig,
+  loadPiKitConfig,
   mergeProfiles,
-  resolveProfileModel,
+  resolveAgentConfig,
 } from "./profiles.ts";
 import { reconcileAgentStatus } from "./status.ts";
 
@@ -68,9 +68,31 @@ function findProfile(name: string): AgentProfile {
   return findProfileByName(loadProfiles(), name);
 }
 
-function configuredModel(profile: AgentProfile): string | undefined {
-  const config = loadSubagentConfig(join(getAgentDir(), "subagents.json"));
-  return resolveProfileModel(profile, config);
+function configuredAgent(profile: AgentProfile) {
+  const config = loadPiKitConfig(join(getAgentDir(), "pi-kit.json"));
+  return resolveAgentConfig(profile, config);
+}
+
+async function applyMainConfig(pi: ExtensionAPI, ctx: ExtensionContext, main: AgentConfig | undefined): Promise<void> {
+  if (!main) return;
+
+  if (main.model) {
+    const separator = main.model.indexOf("/");
+    if (separator <= 0 || separator === main.model.length - 1) {
+      ctx.ui.notify(`Ignoring main model ${JSON.stringify(main.model)}: expected provider/model-id`, "warning");
+    } else {
+      const provider = main.model.slice(0, separator);
+      const modelId = main.model.slice(separator + 1);
+      const model = ctx.modelRegistry.find(provider, modelId);
+      if (!model) {
+        ctx.ui.notify(`Ignoring unavailable main model ${JSON.stringify(main.model)}`, "warning");
+      } else if (!await pi.setModel(model)) {
+        ctx.ui.notify(`Ignoring unauthenticated main model ${JSON.stringify(main.model)}`, "warning");
+      }
+    }
+  }
+
+  if (main.thinking) pi.setThinkingLevel(main.thinking);
 }
 
 function getCliPath(): string {
@@ -190,8 +212,8 @@ export default function persistentSubagents(pi: ExtensionAPI) {
     if (agent.client) return;
     agent.status = "starting";
     agent.error = undefined;
-    const model = configuredModel(profile);
-    agent.model = model;
+    const configuration = configuredAgent(profile);
+    agent.model = configuration.model;
     emitStatus();
 
     const promptFile = await makePromptFile(agent.id, profile.systemPrompt);
@@ -211,7 +233,7 @@ export default function persistentSubagents(pi: ExtensionAPI) {
     const client = new RpcClient({
       cliPath: getCliPath(),
       cwd: agent.cwd,
-      model,
+      model: configuration.model,
       args,
     });
     agent.client = client;
@@ -255,7 +277,7 @@ export default function persistentSubagents(pi: ExtensionAPI) {
 
     try {
       await client.start();
-      if (profile.thinking) await client.setThinkingLevel(profile.thinking);
+      if (configuration.thinking) await client.setThinkingLevel(configuration.thinking);
       const state = await client.getState();
       agent.sessionFile = state.sessionFile;
       agent.status = state.isStreaming ? "running" : "idle";
@@ -277,8 +299,10 @@ export default function persistentSubagents(pi: ExtensionAPI) {
     return agent;
   }
 
-  pi.on("session_start", (_event, ctx) => {
+  pi.on("session_start", async (_event, ctx) => {
     shuttingDown = false;
+    const config = loadPiKitConfig(join(getAgentDir(), "pi-kit.json"));
+    await applyMainConfig(pi, ctx, config.main);
     restore(ctx);
   });
 

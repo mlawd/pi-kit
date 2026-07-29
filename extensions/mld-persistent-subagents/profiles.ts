@@ -13,9 +13,14 @@ export interface AgentProfile {
   filePath: string;
 }
 
-export interface SubagentConfig {
-  defaultModel?: string;
-  models?: Record<string, string>;
+export interface AgentConfig {
+  model?: string;
+  thinking?: ThinkingLevel;
+}
+
+export interface PiKitConfig {
+  main?: AgentConfig;
+  agents?: Record<string, AgentConfig>;
 }
 
 export type FrontmatterParser = (content: string) => {
@@ -99,7 +104,7 @@ export function findProfile(profiles: AgentProfile[], name: string): AgentProfil
   throw new Error(`Unknown subagent profile ${JSON.stringify(name)}. Available profiles: ${available}`);
 }
 
-export function loadSubagentConfig(path: string): SubagentConfig {
+export function loadPiKitConfig(path: string): PiKitConfig {
   if (!existsSync(path)) return {};
 
   let value: unknown;
@@ -107,40 +112,48 @@ export function loadSubagentConfig(path: string): SubagentConfig {
     value = JSON.parse(readFileSync(path, "utf8"));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`Could not parse subagent model config at ${path}: ${message}`);
+    throw new Error(`Could not parse pi-kit config at ${path}: ${message}`);
   }
 
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(`Subagent model config at ${path} must be a JSON object`);
+    throw new Error(`Pi-kit config at ${path} must be a JSON object`);
   }
 
   const raw = value as Record<string, unknown>;
-  const defaultModel = optionalString(raw.defaultModel);
-  if (raw.defaultModel !== undefined && !defaultModel) {
-    throw new Error(`defaultModel in ${path} must be a non-empty string`);
+  const parseAgentConfig = (name: string, configValue: unknown): AgentConfig => {
+    if (!configValue || typeof configValue !== "object" || Array.isArray(configValue)) {
+      throw new Error(`Configuration for ${name} in ${path} must be an object`);
+    }
+    const config = configValue as Record<string, unknown>;
+    const model = optionalString(config.model);
+    if (config.model !== undefined && !model) {
+      throw new Error(`Model for ${name} in ${path} must be a non-empty string`);
+    }
+    const thinking = optionalString(config.thinking) as ThinkingLevel | undefined;
+    if (config.thinking !== undefined && (!thinking || !THINKING_LEVELS.has(thinking))) {
+      throw new Error(`Thinking level for ${name} in ${path} must be one of: ${[...THINKING_LEVELS].join(", ")}`);
+    }
+    return { model, thinking };
+  };
+
+  const main = raw.main === undefined ? undefined : parseAgentConfig("main", raw.main);
+  if (raw.agents === undefined) return main ? { main } : {};
+  if (!raw.agents || typeof raw.agents !== "object" || Array.isArray(raw.agents)) {
+    throw new Error(`agents in ${path} must be an object of agent names to configuration objects`);
   }
 
-  let models: Record<string, string> | undefined;
-  if (raw.models !== undefined) {
-    if (!raw.models || typeof raw.models !== "object" || Array.isArray(raw.models)) {
-      throw new Error(`models in ${path} must be an object of profile names to model IDs`);
-    }
-    models = {};
-    for (const [profileName, modelValue] of Object.entries(raw.models as Record<string, unknown>)) {
-      const model = optionalString(modelValue);
-      if (!model) {
-        throw new Error(`Model for profile ${JSON.stringify(profileName)} in ${path} must be a non-empty string`);
-      }
-      models[profileName] = model;
-    }
+  const agents: Record<string, AgentConfig> = {};
+  for (const [agentName, agentValue] of Object.entries(raw.agents as Record<string, unknown>)) {
+    agents[agentName] = parseAgentConfig(`agent ${JSON.stringify(agentName)}`, agentValue);
   }
 
-  return { defaultModel, models };
+  return { main, agents };
 }
 
-export function resolveProfileModel(
-  profile: AgentProfile,
-  config: SubagentConfig,
-): string | undefined {
-  return config.models?.[profile.name] ?? config.defaultModel ?? profile.model;
+export function resolveAgentConfig(profile: AgentProfile, config: PiKitConfig): AgentConfig {
+  const agent = config.agents?.[profile.name];
+  return {
+    model: agent?.model ?? profile.model,
+    thinking: agent?.thinking ?? profile.thinking,
+  };
 }

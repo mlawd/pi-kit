@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 import {
   findProfile,
   loadProfilesFromDirectory,
-  loadSubagentConfig,
+  loadPiKitConfig,
   mergeProfiles,
-  resolveProfileModel,
+  resolveAgentConfig,
   type AgentProfile,
 } from "../extensions/mld-persistent-subagents/profiles.ts";
 
@@ -69,36 +69,46 @@ test("machine-local profiles replace bundled profiles by frontmatter name", () =
   assert.throws(() => findProfile(merged, "missing"), /Available profiles: custom:/);
 });
 
-test("loads missing and valid machine-local model configuration", () => {
+test("loads missing and valid machine-local pi-kit configuration", () => {
   const dir = mkdtempSync(join(tmpdir(), "pi-kit-config-"));
-  const path = join(dir, "subagents.json");
-  assert.deepEqual(loadSubagentConfig(path), {});
+  const path = join(dir, "pi-kit.json");
+  assert.deepEqual(loadPiKitConfig(path), {});
 
-  writeFileSync(path, JSON.stringify({ defaultModel: "provider/default", models: { explorer: "provider/fast" } }));
-  assert.deepEqual(loadSubagentConfig(path), {
-    defaultModel: "provider/default",
-    models: { explorer: "provider/fast" },
+  writeFileSync(path, JSON.stringify({
+    main: { model: "provider/main", thinking: "high" },
+    agents: { explorer: { model: "provider/fast", thinking: "medium" } },
+  }));
+  assert.deepEqual(loadPiKitConfig(path), {
+    main: { model: "provider/main", thinking: "high" },
+    agents: { explorer: { model: "provider/fast", thinking: "medium" } },
   });
 });
 
-test("rejects malformed machine-local model configuration", () => {
+test("rejects malformed machine-local pi-kit configuration", () => {
   const dir = mkdtempSync(join(tmpdir(), "pi-kit-config-invalid-"));
-  const path = join(dir, "subagents.json");
+  const path = join(dir, "pi-kit.json");
 
   writeFileSync(path, "{");
-  assert.throws(() => loadSubagentConfig(path), /Could not parse subagent model config/);
+  assert.throws(() => loadPiKitConfig(path), /Could not parse pi-kit config/);
 
-  writeFileSync(path, JSON.stringify({ models: { explorer: "" } }));
-  assert.throws(() => loadSubagentConfig(path), /must be a non-empty string/);
+  writeFileSync(path, JSON.stringify({ agents: { explorer: { model: "" } } }));
+  assert.throws(() => loadPiKitConfig(path), /must be a non-empty string/);
+
+  writeFileSync(path, JSON.stringify({ agents: { explorer: { thinking: "invalid" } } }));
+  assert.throws(() => loadPiKitConfig(path), /Thinking level.*must be one of/);
+
+  writeFileSync(path, JSON.stringify({ main: { thinking: "invalid" } }));
+  assert.throws(() => loadPiKitConfig(path), /Thinking level for main.*must be one of/);
 });
 
-test("resolves per-profile, default, legacy, then child default models", () => {
-  const legacy = profile("explorer", "provider/legacy");
-  assert.equal(resolveProfileModel(legacy, {
-    defaultModel: "provider/default",
-    models: { explorer: "provider/profile" },
-  }), "provider/profile");
-  assert.equal(resolveProfileModel(legacy, { defaultModel: "provider/default" }), "provider/default");
-  assert.equal(resolveProfileModel(legacy, {}), "provider/legacy");
-  assert.equal(resolveProfileModel(profile("explorer"), {}), undefined);
+test("resolves configured agent settings before profile frontmatter", () => {
+  const legacy = { ...profile("explorer", "provider/legacy"), thinking: "medium" as const };
+  assert.deepEqual(resolveAgentConfig(legacy, {
+    agents: { explorer: { model: "provider/configured", thinking: "high" } },
+  }), { model: "provider/configured", thinking: "high" });
+  assert.deepEqual(resolveAgentConfig(legacy, {
+    agents: { explorer: { thinking: "low" } },
+  }), { model: "provider/legacy", thinking: "low" });
+  assert.deepEqual(resolveAgentConfig(legacy, {}), { model: "provider/legacy", thinking: "medium" });
+  assert.deepEqual(resolveAgentConfig(profile("explorer"), {}), { model: undefined, thinking: undefined });
 });

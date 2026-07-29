@@ -5,7 +5,7 @@ coverage/
 
 # Machine-local configuration
 settings.local.json
-subagents.json
+pi-kit.json
 
 # Runtime and secret material must never enter this repository
 auth.json
