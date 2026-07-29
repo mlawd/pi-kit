@@ -23,14 +23,6 @@ Do not skip a phase because a change appears small or because the initial
 request says to implement it. Never treat the initial request as approval of a
 plan that has not yet been presented.
 
-### Proportional fast path
-
-For trivial or tightly localized changes, abbreviate the depth of context
-gathering, planning, validation, and review rather than omitting any phase. The
-fast path must still present a plan, obtain explicit approval, implement the
-approved change, validate it, and complete the reviewer loop. Keep delegated
-work and evidence proportional to the change's actual risk and impact.
-
 ### Delegated-work completion
 
 After delegating work, wait for its completion notification or result. Do not
@@ -42,18 +34,20 @@ follow-up only when the result needs clarification or remediation.
 
 When persistent specialist subagents are available, use them as follows:
 
-- Start one stable `explorer` instance for repository discovery and reuse it for
-  related investigations. Give it focused questions and ask for paths, callers,
-  dependencies, tests, and unresolved questions.
-- Start one stable `reviewer` instance for code reviews. Give it the exact scope,
-  changed files, diff, intended behavior, and validation result. Reuse it for
-  follow-up reviews after remediation.
-- Start one stable `verifier` instance for post-implementation validation. Ask
-  it to run independent project-appropriate checks and return only the required
-  validation status contract.
-- Use distinct instances when work must happen concurrently. Exploration and
-  review agents are read-only; keep implementation and file edits in the parent
-  unless a write-capable worker is explicitly delegated.
+- Start multiple focused specialist instances when their questions or checks are
+  meaningfully separable. Name instances by role and number only, such as
+  `explorer-1`, `explorer-2`, `reviewer-1`, and `verifier-1`.
+- Start a new instance for a new investigation, concern, independent review, or
+  validation task. Reuse an existing instance only for a follow-up, remediation
+  check, re-review, or an expanded investigation that directly builds on that
+  instance's prior exploration.
+- Give explorers focused questions and ask for paths, callers, dependencies,
+  tests, and unresolved questions. Ask verifiers to run independent
+  project-appropriate checks and return only the required validation status
+  contract.
+- Exploration and review agents are read-only; keep implementation and file
+  edits in the parent unless a write-capable worker is explicitly delegated.
+  Use distinct instances when work must happen concurrently.
 
 ## Phase 1: Context Gathering
 
@@ -61,10 +55,14 @@ Do not write code, edit files, or create a detailed implementation plan during
 this phase.
 
 For repository work, first read applicable project instructions. Delegate
-codebase discovery to a read-only explorer when one is available rather than
-personally performing a broad scan. Ask it for the evidence relevant to the
-request, such as paths and line numbers, callers, dependencies, tests, current
-behavior, and unresolved questions. Verify focused details directly as needed.
+codebase discovery to read-only explorers when they are available rather than
+personally performing a broad scan. Split discovery into multiple focused
+explorer tasks when concerns are meaningfully separable, naming each instance
+by role and number. Reuse an explorer only to clarify or expand its prior
+investigation; otherwise start a new focused instance. Ask each explorer for
+the evidence relevant to its question, such as paths and line numbers, callers,
+dependencies, tests, current behavior, and unresolved questions. Verify focused
+details directly as needed.
 
 Keep exploration progressive and bounded:
 
@@ -138,8 +136,10 @@ and remaining risks.
 
 ## Phase 5: Parallel Validation
 
-After implementation, start or reconnect a stable verifier (prefer the
-`verifier` profile with instance name `repo-verifier`). Give it:
+After implementation, start a focused verifier (prefer the `verifier` profile
+with a role-and-number instance name such as `verifier-1`). Reconnect an
+existing verifier only for validation follow-up after a failure or remediation.
+Give it:
 
 - The approved requirements and plan
 - The repository and changed-file scope
@@ -181,12 +181,15 @@ outside the approved impact scope as optional follow-up items rather than
 blockers unless the change introduces or materially worsens a correctness or
 security issue there.
 
-After validation passes, start or reconnect one stable, read-only reviewer
-(prefer the `reviewer` profile with instance name `repo-reviewer`). Reuse the
-same reviewer across rounds so it retains context. Give it the approved
-requirements and plan, relevant changed files, current diff, and validation
-result. Require review of the actual current files and diff, not an
-implementation report.
+After validation passes, start a focused, read-only reviewer (prefer the
+`reviewer` profile with a role-and-number instance name such as `reviewer-1`).
+Reuse the same reviewer only for remediation re-reviews or closely related
+follow-up review rounds. Give it the approved requirements and plan, review
+scope, relevant changed-file paths, and validation result. Instruct it to
+inspect the repository's current files and obtain the working-tree and index
+diffs itself with appropriate `git diff` commands; do not paste or require the
+parent to provide the full diff. Require review of the actual current files and
+diff, not an implementation report.
 
 Request this verdict contract:
 

@@ -7,8 +7,12 @@ import {
 	type ExtensionContext,
 	UserMessageComponent,
 } from "@earendil-works/pi-coding-agent";
-import type { Component, TUI } from "@earendil-works/pi-tui";
+import type { Component, OverlayHandle, TUI } from "@earendil-works/pi-tui";
 import { Key, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import {
+	SUBAGENT_SIDEBAR_WIDTH,
+	reservedSubagentSidebarWidth,
+} from "./mld-persistent-subagents/sidebar.ts";
 
 interface SubagentOverview {
 	id: string;
@@ -131,12 +135,20 @@ export default function subagentMonitor(pi: ExtensionAPI) {
 	let frame = 0;
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let viewerTimer: ReturnType<typeof setInterval> | undefined;
-	let installed = false;
+	let sidebarVisible = false;
+	let sidebarClose: (() => void) | undefined;
+	let sidebarHandle: OverlayHandle | undefined;
+	let sidebarTui: TUI | undefined;
+	let sidebarOriginalRender: TUI["render"] | undefined;
+	let sidebarWrappedRender: TUI["render"] | undefined;
 	let viewer: AgentViewer | undefined;
 	let closeViewerOverlay: (() => void) | undefined;
 	const sessionViews = new Map<string, SessionView>();
 
-	const refresh = () => tui?.requestRender();
+	const refresh = () => {
+		tui?.requestRender();
+		sidebarTui?.requestRender();
+	};
 
 	const borderedLine = (
 		content: string,
@@ -152,8 +164,9 @@ export default function subagentMonitor(pi: ExtensionAPI) {
 
 	class Monitor implements Component {
 		render(width: number): string[] {
-			if (!ctx || runningAgents.length === 0 || width < 4) return [];
+			if (!ctx || width < 4) return [];
 			const theme = ctx.ui.theme;
+			const height = Math.max(1, sidebarTui?.terminal.rows ?? 1);
 			const innerWidth = width - 2;
 			const title = `─ Subagents (${runningAgents.length} running) `;
 			const fittedTitle = truncateToWidth(title, innerWidth, "");
@@ -164,33 +177,30 @@ export default function subagentMonitor(pi: ExtensionAPI) {
 				),
 			];
 
-			for (const agent of runningAgents) {
-				const status = agent.status === "starting" ? "starting" : elapsed(agent.startedAt);
-				const id = sanitizeTerminalText(agent.id);
-				const profile = sanitizeTerminalText(agent.profile);
-				lines.push(
-					borderedLine(
-						` ${theme.fg("warning", SPINNER[frame])} ${theme.fg("accent", id)}` +
-							` ${theme.fg("dim", `· ${profile} · ${status}`)}`,
-						width,
-						(text) => theme.fg("border", text),
-					),
-				);
-				const task = sanitizeTerminalText(oneLine(agent.currentTasks.at(-1) ?? "Waiting for task acceptance…"));
-				lines.push(
-					borderedLine(`   ${theme.fg("muted", task)}`, width, (text) => theme.fg("border", text)),
-				);
+			if (runningAgents.length === 0) {
+				lines.push(borderedLine(` ${theme.fg("dim", "No subagents running")}`, width, (text) => theme.fg("border", text)));
+			} else {
+				for (const agent of runningAgents) {
+					const status = agent.status === "starting" ? "starting" : elapsed(agent.startedAt);
+					const id = sanitizeTerminalText(agent.id);
+					const profile = sanitizeTerminalText(agent.profile);
+					lines.push(
+						borderedLine(
+							` ${theme.fg("warning", SPINNER[frame])} ${theme.fg("accent", id)}` +
+								` ${theme.fg("dim", `· ${profile} · ${status}`)}`,
+							width,
+							(text) => theme.fg("border", text),
+						),
+					);
+					const task = sanitizeTerminalText(oneLine(agent.currentTasks.at(-1) ?? "Waiting for task acceptance…"));
+					lines.push(borderedLine(`   ${theme.fg("muted", task)}`, width, (text) => theme.fg("border", text)));
+				}
 			}
 
-			lines.push(
-				borderedLine(
-					` ${theme.fg("dim", "Ctrl+Shift+A · sessions")}`,
-					width,
-					(text) => theme.fg("border", text),
-				),
-			);
+			lines.push(borderedLine(` ${theme.fg("dim", "Ctrl+Shift+A · sessions")}`, width, (text) => theme.fg("border", text)));
+			while (lines.length < height - 1) lines.push(borderedLine("", width, (text) => theme.fg("border", text)));
 			lines.push(theme.fg("borderAccent", `╰${"─".repeat(innerWidth)}╯`));
-			return lines;
+			return lines.slice(0, height);
 		}
 
 		invalidate(): void {}
@@ -489,22 +499,60 @@ export default function subagentMonitor(pi: ExtensionAPI) {
 		}
 	};
 
-	const syncWidget = () => {
-		if (!ctx || ctx.mode !== "tui") return;
-		if (runningAgents.length > 0 && !installed) {
-			ctx.ui.setWidget(
-				"mld-persistent-subagents",
-				(widgetTui) => {
-					tui = widgetTui;
-					return new Monitor();
-				},
-				{ placement: "aboveEditor" },
-			);
-			installed = true;
-		} else if (runningAgents.length === 0 && installed) {
-			ctx.ui.setWidget("mld-persistent-subagents", undefined);
-			installed = false;
+	const restoreSidebar = () => {
+		if (sidebarTui && sidebarOriginalRender && sidebarTui.render === sidebarWrappedRender) {
+			sidebarTui.render = sidebarOriginalRender;
+			sidebarTui.requestRender();
 		}
+		sidebarVisible = false;
+		sidebarClose = undefined;
+		sidebarHandle = undefined;
+		sidebarTui = undefined;
+		sidebarOriginalRender = undefined;
+		sidebarWrappedRender = undefined;
+	};
+
+	const showSidebar = (sidebarCtx: ExtensionContext) => {
+		if (sidebarVisible || sidebarCtx.mode !== "tui") return;
+		sidebarVisible = true;
+		void sidebarCtx.ui.custom<void>(
+			(panelTui, _theme, _keybindings, done) => {
+				sidebarTui = panelTui;
+				sidebarOriginalRender = panelTui.render;
+				const previousRender = panelTui.render;
+				sidebarWrappedRender = function (this: TUI, width: number): string[] {
+					return previousRender.call(panelTui, width - reservedSubagentSidebarWidth(width));
+				};
+				panelTui.render = sidebarWrappedRender;
+				sidebarClose = () => done(undefined);
+				return new Monitor();
+			},
+			{
+				overlay: true,
+				overlayOptions: {
+					anchor: "top-right",
+					width: SUBAGENT_SIDEBAR_WIDTH,
+					maxHeight: "100%",
+					margin: 0,
+					nonCapturing: true,
+					visible: (terminalWidth) => reservedSubagentSidebarWidth(terminalWidth) > 0,
+				},
+				onHandle: (handle) => {
+					sidebarHandle = handle;
+				},
+			},
+		).finally(restoreSidebar);
+	};
+
+	const closeSidebar = () => {
+		const close = sidebarClose;
+		const handle = sidebarHandle;
+		restoreSidebar();
+		close?.();
+		if (!close) handle?.hide();
+	};
+
+	const syncMonitor = () => {
 		syncTimer();
 		refresh();
 	};
@@ -513,22 +561,23 @@ export default function subagentMonitor(pi: ExtensionAPI) {
 		const event = data as SubagentStatusEvent;
 		knownAgents = [...(event.agents ?? [])].sort((a, b) => a.id.localeCompare(b.id));
 		runningAgents = knownAgents.filter((agent) => agent.status === "starting" || agent.status === "running");
-		syncWidget();
+		syncMonitor();
 		refreshSessionViews(true);
 	});
 
 	pi.on("session_start", (_event, sessionCtx) => {
 		ctx = sessionCtx;
-		syncWidget();
+		showSidebar(sessionCtx);
+		syncMonitor();
 	});
 
 	pi.on("session_shutdown", () => {
 		if (timer) clearInterval(timer);
 		if (viewerTimer) clearInterval(viewerTimer);
 		closeViewer();
+		closeSidebar();
 		timer = undefined;
 		viewerTimer = undefined;
-		if (ctx && installed) ctx.ui.setWidget("mld-persistent-subagents", undefined);
 		ctx = undefined;
 		tui = undefined;
 		knownAgents = [];
@@ -536,6 +585,5 @@ export default function subagentMonitor(pi: ExtensionAPI) {
 		sessionViews.clear();
 		viewer = undefined;
 		closeViewerOverlay = undefined;
-		installed = false;
 	});
 }

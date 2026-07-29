@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/@aliou/pi-guardrails@0.16.0/schema.json",
+  "pathAccess": {
+    "allowedPaths": [
+      {
+        "kind": "directory",
+        "path": "~/.pi/agent"
+      },
+      {
+        "kind": "directory",
+        "path": "~/.asdf/installs/nodejs/24.18.0/lib/node_modules/@earendil-works"
+      }
+    ]
+  },
+  "version": "0.13.0-20260619"
+}

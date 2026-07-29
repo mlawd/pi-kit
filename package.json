@@ -30,7 +30,8 @@
       "./extensions/mld-subagent-monitor.ts"
     ],
     "skills": [
-      "./skills/orchestrate"
+      "./skills/orchestrate",
+      "./skills/brainstorm"
     ]
   }
 }
