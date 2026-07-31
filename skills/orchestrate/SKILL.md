@@ -23,6 +23,25 @@ Do not skip a phase because a change appears small or because the initial
 request says to implement it. Never treat the initial request as approval of a
 plan that has not yet been presented.
 
+### Context and output discipline
+
+Keep the parent context bounded so it remains available for every required phase:
+
+- Use focused, bounded reads and searches. Prefer file lists, compact matches,
+  aggregations, and targeted excerpts over broad dumps or raw source output.
+- Treat delegated explorer reports as the primary broad discovery. Do not repeat
+  the same scan in the parent; verify only the focused facts needed to plan or
+  review safely.
+- Avoid parallel calls that can each produce large output. Narrow searches before
+  pagination and stop when scope, behavior, impact, and validation evidence are
+  sufficient.
+- Keep notes, plans, and phase reports concise. Cite exact paths/lines and
+  distinguish validated facts, assumptions, and open questions.
+- Reserve enough context for all six phases and their required status/verdict
+  contracts. If context pressure becomes material, summarize findings, use
+  available compaction for delegated sessions, or pause for guidance. Never
+  skip, merge, or weaken a mandatory phase or explicit approval gate.
+
 ### Delegated-work completion
 
 After delegating work, wait for its completion notification or result. Do not
