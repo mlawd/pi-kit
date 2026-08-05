@@ -10,8 +10,8 @@ Profiles use Markdown with YAML frontmatter:
 
 ```markdown
 ---
-name: explorer
-description: Persistent read-only explorer
+name: wayfinder
+description: Persistent read-only wayfinder
 tools: read, grep, find, ls, bash
 thinking: medium
 ---
@@ -28,8 +28,8 @@ Agent settings are configured separately in `~/.pi/agent/pi-kit.json`:
     "thinking": "high"
   },
   "agents": {
-    "explorer": {
-      "model": "provider/explorer-model",
+    "wayfinder": {
+      "model": "provider/wayfinder-model",
       "thinking": "medium"
     },
     "worker": {
@@ -59,7 +59,7 @@ Instances retain one child conversation and session file. Instance mappings are 
 
 By default, a completed subagent result is handed back to the parent as a hidden follow-up message. The result enters the main agent's context and wakes it without rendering the full response in the chat. Persistent `subagent_*` tool calls and results also use empty TUI renderers, so orchestration stays out of the chat window while remaining available to the main agent and session. Start an instance with `notify: false` to disable automatic handoff and retrieve its result manually with `subagent_read`.
 
-Each instance handles one active stream. Use separate names such as `reviewer-security` and `reviewer-performance` for parallel work.
+Each instance handles one active stream. Use separate names such as `warden-security` and `warden-performance` for parallel work.
 
 The companion global extension `~/.pi/agent/extensions/mld-subagent-monitor.ts` displays running agents in an animated widget above the editor. The compact footer also shows active agent names.
 

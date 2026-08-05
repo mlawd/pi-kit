@@ -324,7 +324,7 @@ export default function persistentSubagents(pi: ExtensionAPI) {
       "Use distinct subagent instances for work that must happen concurrently.",
     ],
     parameters: Type.Object({
-      id: Type.String({ description: "Stable instance name, e.g. auth-explorer or security-reviewer" }),
+      id: Type.String({ description: "Stable instance name, e.g. auth-wayfinder or security-warden" }),
       profile: Type.String({ description: "Packaged or machine-local agent profile name" }),
       cwd: Type.Optional(Type.String({ description: "Working directory; defaults to the parent session cwd" })),
       notify: Type.Optional(Type.Boolean({ description: "Notify and wake the parent when work settles; default true" })),

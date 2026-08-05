@@ -13,10 +13,8 @@ for required in \
   extensions/mld-persistent-subagents/index.ts \
   extensions/mld-persistent-subagents/profiles.ts \
   extensions/mld-persistent-subagents/status.ts \
-  extensions/mld-persistent-subagents/agents/explorer.md \
-  extensions/mld-persistent-subagents/agents/reviewer.md \
-  extensions/mld-persistent-subagents/agents/verifier.md \
-  extensions/mld-persistent-subagents/agents/worker.md \
+  extensions/mld-persistent-subagents/agents/wayfinder.md \
+  extensions/mld-persistent-subagents/agents/warden.md \
   extensions/mld-status-line.ts \
   extensions/mld-subagent-monitor.ts \
   skills/orchestrate/SKILL.md; do
@@ -40,10 +38,8 @@ for (const required of [
   "extensions/mld-persistent-subagents/index.ts",
   "extensions/mld-persistent-subagents/profiles.ts",
   "extensions/mld-persistent-subagents/status.ts",
-  "extensions/mld-persistent-subagents/agents/explorer.md",
-  "extensions/mld-persistent-subagents/agents/reviewer.md",
-  "extensions/mld-persistent-subagents/agents/verifier.md",
-  "extensions/mld-persistent-subagents/agents/worker.md",
+  "extensions/mld-persistent-subagents/agents/wayfinder.md",
+  "extensions/mld-persistent-subagents/agents/warden.md",
   "extensions/mld-status-line.ts",
   "extensions/mld-subagent-monitor.ts",
   "skills/orchestrate/SKILL.md",

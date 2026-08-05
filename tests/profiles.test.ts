@@ -36,12 +36,12 @@ function profile(name: string, model?: string): AgentProfile {
 
 test("loads valid profiles and ignores malformed files", () => {
   const dir = mkdtempSync(join(tmpdir(), "pi-kit-profiles-"));
-  writeFileSync(join(dir, "valid.md"), "---\nname: explorer\ndescription: Explore code\ntools: read, grep\nthinking: medium\n---\nSystem prompt\n");
+  writeFileSync(join(dir, "valid.md"), "---\nname: wayfinder\ndescription: Explore code\ntools: read, grep\nthinking: medium\n---\nSystem prompt\n");
   writeFileSync(join(dir, "invalid.md"), "not frontmatter");
   writeFileSync(join(dir, "ignored.txt"), "ignored");
 
   assert.deepEqual(loadProfilesFromDirectory(dir, parseFrontmatter), [{
-    name: "explorer",
+    name: "wayfinder",
     description: "Explore code",
     model: undefined,
     thinking: "medium",
@@ -55,17 +55,17 @@ test("bundles the standard model-agnostic profiles", () => {
   const bundledDir = fileURLToPath(new URL("../extensions/mld-persistent-subagents/agents", import.meta.url));
   const bundled = loadProfilesFromDirectory(bundledDir, parseFrontmatter);
 
-  assert.deepEqual(bundled.map((item) => item.name), ["explorer", "reviewer", "verifier", "worker"]);
+  assert.deepEqual(bundled.map((item) => item.name), ["warden", "wayfinder"]);
   assert.ok(bundled.every((item) => item.model === undefined));
 });
 
 test("machine-local profiles replace bundled profiles by frontmatter name", () => {
-  const bundled = [profile("explorer"), profile("worker")];
-  const localExplorer = { ...profile("explorer"), systemPrompt: "local prompt" };
-  const merged = mergeProfiles(bundled, [localExplorer, profile("custom")]);
+  const bundled = [profile("wayfinder"), profile("worker")];
+  const localWayfinder = { ...profile("wayfinder"), systemPrompt: "local prompt" };
+  const merged = mergeProfiles(bundled, [localWayfinder, profile("custom")]);
 
-  assert.equal(findProfile(merged, "explorer").systemPrompt, "local prompt");
-  assert.deepEqual(merged.map((item) => item.name), ["custom", "explorer", "worker"]);
+  assert.equal(findProfile(merged, "wayfinder").systemPrompt, "local prompt");
+  assert.deepEqual(merged.map((item) => item.name), ["custom", "wayfinder", "worker"]);
   assert.throws(() => findProfile(merged, "missing"), /Available profiles: custom:/);
 });
 
@@ -76,11 +76,11 @@ test("loads missing and valid machine-local pi-kit configuration", () => {
 
   writeFileSync(path, JSON.stringify({
     main: { model: "provider/main", thinking: "high" },
-    agents: { explorer: { model: "provider/fast", thinking: "medium" } },
+    agents: { wayfinder: { model: "provider/fast", thinking: "medium" } },
   }));
   assert.deepEqual(loadPiKitConfig(path), {
     main: { model: "provider/main", thinking: "high" },
-    agents: { explorer: { model: "provider/fast", thinking: "medium" } },
+    agents: { wayfinder: { model: "provider/fast", thinking: "medium" } },
   });
 });
 
@@ -91,10 +91,10 @@ test("rejects malformed machine-local pi-kit configuration", () => {
   writeFileSync(path, "{");
   assert.throws(() => loadPiKitConfig(path), /Could not parse pi-kit config/);
 
-  writeFileSync(path, JSON.stringify({ agents: { explorer: { model: "" } } }));
+  writeFileSync(path, JSON.stringify({ agents: { wayfinder: { model: "" } } }));
   assert.throws(() => loadPiKitConfig(path), /must be a non-empty string/);
 
-  writeFileSync(path, JSON.stringify({ agents: { explorer: { thinking: "invalid" } } }));
+  writeFileSync(path, JSON.stringify({ agents: { wayfinder: { thinking: "invalid" } } }));
   assert.throws(() => loadPiKitConfig(path), /Thinking level.*must be one of/);
 
   writeFileSync(path, JSON.stringify({ main: { thinking: "invalid" } }));
@@ -102,13 +102,13 @@ test("rejects malformed machine-local pi-kit configuration", () => {
 });
 
 test("resolves configured agent settings before profile frontmatter", () => {
-  const legacy = { ...profile("explorer", "provider/legacy"), thinking: "medium" as const };
+  const legacy = { ...profile("wayfinder", "provider/legacy"), thinking: "medium" as const };
   assert.deepEqual(resolveAgentConfig(legacy, {
-    agents: { explorer: { model: "provider/configured", thinking: "high" } },
+    agents: { wayfinder: { model: "provider/configured", thinking: "high" } },
   }), { model: "provider/configured", thinking: "high" });
   assert.deepEqual(resolveAgentConfig(legacy, {
-    agents: { explorer: { thinking: "low" } },
+    agents: { wayfinder: { thinking: "low" } },
   }), { model: "provider/legacy", thinking: "low" });
   assert.deepEqual(resolveAgentConfig(legacy, {}), { model: "provider/legacy", thinking: "medium" });
-  assert.deepEqual(resolveAgentConfig(profile("explorer"), {}), { model: undefined, thinking: undefined });
+  assert.deepEqual(resolveAgentConfig(profile("wayfinder"), {}), { model: undefined, thinking: undefined });
 });

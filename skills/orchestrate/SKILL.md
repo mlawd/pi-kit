@@ -3,7 +3,7 @@ name: orchestrate
 description: >
   Mandatory phased workflow for every task that may change code or repository
   files. Gather context, plan, obtain explicit approval, implement, validate,
-  and run a bounded reviewer loop. The agent must load this skill before
+  and run a bounded warden loop. The agent must load this skill before
   writing or editing repository files.
 ---
 
@@ -27,20 +27,9 @@ plan that has not yet been presented.
 
 Keep the parent context bounded so it remains available for every required phase:
 
-- Use focused, bounded reads and searches. Prefer file lists, compact matches,
-  aggregations, and targeted excerpts over broad dumps or raw source output.
-- Treat delegated explorer reports as the primary broad discovery. Do not repeat
-  the same scan in the parent; verify only the focused facts needed to plan or
-  review safely.
-- Avoid parallel calls that can each produce large output. Narrow searches before
-  pagination and stop when scope, behavior, impact, and validation evidence are
-  sufficient.
-- Keep notes, plans, and phase reports concise. Cite exact paths/lines and
-  distinguish validated facts, assumptions, and open questions.
-- Reserve enough context for all six phases and their required status/verdict
-  contracts. If context pressure becomes material, summarize findings, use
-  available compaction for delegated sessions, or pause for guidance. Never
-  skip, merge, or weaken a mandatory phase or explicit approval gate.
+- Use subagents where possible to keep context clean
+- When using subagents, be specific in your ask and include the output shape you expect
+- Do not repeat the work of subagents, if you require clarification ask the subagent you got the original information from
 
 ### Delegated-work completion
 
@@ -53,32 +42,25 @@ follow-up only when the result needs clarification or remediation.
 
 When persistent specialist subagents are available, use them as follows:
 
-- Start multiple focused specialist instances when their questions or checks are
-  meaningfully separable. Name instances by role and number only, such as
-  `explorer-1`, `explorer-2`, `reviewer-1`, and `verifier-1`.
-- Start a new instance for a new investigation, concern, independent review, or
-  validation task. Reuse an existing instance only for a follow-up, remediation
-  check, re-review, or an expanded investigation that directly builds on that
-  instance's prior exploration.
-- Give explorers focused questions and ask for paths, callers, dependencies,
-  tests, and unresolved questions. Ask verifiers to run independent
-  project-appropriate checks and return only the required validation status
-  contract.
-- Exploration and review agents are read-only; keep implementation and file
-  edits in the parent unless a write-capable worker is explicitly delegated.
-  Use distinct instances when work must happen concurrently.
+- Start a new subagent for every new task that you require
+- Re-use an existing subagent if the task you require is a follow up to work already done
+    - e.g. If you have used `wayfinder` to explore a specific part of the codebase and need clarification, re-use the same subagent
+    - If you have used `wayfinder` to explore a specific part of the codebase and need a different question answered, start a new subaget
+- You may start multiple parallel subagents where required
 
 ## Phase 1: Context Gathering
 
 Do not write code, edit files, or create a detailed implementation plan during
 this phase.
 
+Use the brainstorm skill to ensure you understand what is being asked.
+
 For repository work, first read applicable project instructions. Delegate
-codebase discovery to read-only explorers when they are available rather than
+codebase discovery to read-only wayfinders when they are available rather than
 personally performing a broad scan. Split discovery into multiple focused
-explorer tasks when concerns are meaningfully separable, naming each instance
-by role and number. Reuse an explorer only to clarify or expand its prior
-investigation; otherwise start a new focused instance. Ask each explorer for
+wayfinder tasks when concerns are meaningfully separable, naming each instance
+by role and number. Reuse a wayfinder only to clarify or expand its prior
+investigation; otherwise start a new focused instance. Ask each wayfinder for
 the evidence relevant to its question, such as paths and line numbers, callers,
 dependencies, tests, current behavior, and unresolved questions. Verify focused
 details directly as needed.
@@ -86,7 +68,7 @@ details directly as needed.
 Keep exploration progressive and bounded:
 
 1. Start with the smallest known relevant path, symbol, or behavior.
-2. For a localized change, give the explorer a focused question, practical path
+2. For a localized change, give the wayfinder a focused question, practical path
    or tool-call limits, and an explicit stop condition.
 3. Expand to callers, dependencies, tests, or architecture only when evidence or
    unresolved risk requires it.
@@ -95,24 +77,6 @@ Keep exploration progressive and bounded:
 5. Note intentionally unexplored areas only when they materially limit
    confidence or create a follow-up risk.
 
-Use this collaborative question loop when requirements, scope, constraints, or
-trade-offs are not already clear:
-
-1. Ask at most two focused questions per round.
-2. Prefer short multiple-choice options and include `Other` where useful.
-3. Reflect the answers briefly.
-4. Follow up on ambiguity, hidden constraints, disagreement, and risk.
-5. Once the problem is mostly clear, describe two or three plausible approaches,
-   their trade-offs, and a recommendation when meaningful alternatives exist.
-6. Present a concise shared-understanding summary covering the problem, goal,
-   success criteria, scope, constraints, open questions, and recommended
-   direction.
-7. Ask the user to confirm or correct the summary when material uncertainty
-   remains. Do not pretend agreement exists.
-
-Do not ask questions whose answers are safely discoverable from the repository.
-For a clear request, gather repository context and proceed without manufacturing
-questions.
 
 ## Phase 2: Planning
 
@@ -155,20 +119,10 @@ and remaining risks.
 
 ## Phase 5: Parallel Validation
 
-After implementation, start a focused verifier (prefer the `verifier` profile
-with a role-and-number instance name such as `verifier-1`). Reconnect an
-existing verifier only for validation follow-up after a failure or remediation.
-Give it:
-
-- The approved requirements and plan
-- The repository and changed-file scope
-- Known project validation commands, if any
-- A request to select any additional project-appropriate checks
-
-Ask the verifier to run independent test, lint, typecheck, build, and other safe
+Ask the wayfinder agent to run independent test, lint, typecheck, build, and other safe
 checks concurrently in one delegated task. "Parallel validation" means those
-checks may run concurrently inside one verifier task; it does not require
-multiple verifier agents. The verifier must return only this contract:
+checks may run concurrently inside one wayfinder task; it does not require
+multiple wayfinder agents. The wayfinder must return only this contract:
 
 ```text
 STATUS: PASS
@@ -189,7 +143,7 @@ again. Validation failures do not consume review attempts. If validation cannot
 be made to pass without changing scope, making a destructive change, or guessing
 at requirements, stop and ask the user.
 
-Do not invoke the reviewer until validation passes.
+Do not invoke the warden until validation passes.
 
 ## Phase 6: Review and Remediation
 
@@ -200,9 +154,9 @@ outside the approved impact scope as optional follow-up items rather than
 blockers unless the change introduces or materially worsens a correctness or
 security issue there.
 
-After validation passes, start a focused, read-only reviewer (prefer the
-`reviewer` profile with a role-and-number instance name such as `reviewer-1`).
-Reuse the same reviewer only for remediation re-reviews or closely related
+After validation passes, start a focused, read-only warden (prefer the
+`warden` profile with a role-and-number instance name such as `warden-1`).
+Reuse the same warden only for remediation re-reviews or closely related
 follow-up review rounds. Give it the approved requirements and plan, review
 scope, relevant changed-file paths, and validation result. Instruct it to
 inspect the repository's current files and obtain the working-tree and index
@@ -237,8 +191,8 @@ Maintain a failed-review counter starting at zero:
 3. Increment the counter once for that failed review round, regardless of the
    number of findings.
 4. If the counter is less than three, fix verified findings within the approved
-   scope, rerun the verifier until it passes, and send the updated work to the
-   same reviewer.
+   scope, rerun the verification steps until it passes, and send the updated work to the
+   same warden.
 5. On the third `FAIL`, stop without beginning another remediation round. Ask
    the user how to proceed and include the remaining verified findings and the
    validation status.

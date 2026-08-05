@@ -6,7 +6,7 @@ Private, portable Pi extensions, skills, and standard persistent-subagent profil
 
 - Persistent reusable subagents
 - Subagent monitor and compact status line
-- Standard `explorer`, `reviewer`, `verifier`, and `worker` profiles
+- Standard `wayfinder` and `warden` profiles
 - Mandatory `orchestrate` workflow skill
 
 Orca-specific extensions are intentionally not included.
@@ -25,8 +25,8 @@ Agent settings are machine-local and are managed in
     "thinking": "high"
   },
   "agents": {
-    "explorer": {
-      "model": "provider/explorer-model",
+    "wayfinder": {
+      "model": "provider/wayfinder-model",
       "thinking": "medium"
     }
   }
@@ -40,6 +40,10 @@ entry in `agents`, configured `model` and `thinking` values take precedence
 over legacy profile frontmatter; omitted values continue to use that
 frontmatter and then Pi's normal child defaults. `pi-kit.json` must never
 contain credentials.
+
+Renamed profiles require matching updates to machine-local profile frontmatter,
+`pi-kit.json` agent keys, and persisted instances before they are restarted;
+profile lookup is exact and no compatibility aliases are provided.
 
 ## Installation and configuration
 
