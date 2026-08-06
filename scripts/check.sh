@@ -14,6 +14,7 @@ for required in \
   extensions/mld-persistent-subagents/profiles.ts \
   extensions/mld-persistent-subagents/status.ts \
   extensions/mld-persistent-subagents/agents/wayfinder.md \
+  extensions/mld-persistent-subagents/wayfinder-mcp.ts \
   extensions/mld-persistent-subagents/agents/warden.md \
   extensions/mld-status-line.ts \
   extensions/mld-subagent-monitor.ts \
@@ -39,6 +40,7 @@ for (const required of [
   "extensions/mld-persistent-subagents/profiles.ts",
   "extensions/mld-persistent-subagents/status.ts",
   "extensions/mld-persistent-subagents/agents/wayfinder.md",
+  "extensions/mld-persistent-subagents/wayfinder-mcp.ts",
   "extensions/mld-persistent-subagents/agents/warden.md",
   "extensions/mld-status-line.ts",
   "extensions/mld-subagent-monitor.ts",

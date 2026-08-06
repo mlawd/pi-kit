@@ -1,6 +1,7 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +23,14 @@ import {
   resolveAgentConfig,
 } from "./profiles.ts";
 import { reconcileAgentStatus } from "./status.ts";
+import {
+  WAYFINDER_MCP_DIRECT_SELECTORS,
+  WAYFINDER_MCP_DIRECT_SELECTORS_ENV,
+  WAYFINDER_MCP_READY_TOKEN_ENV,
+  WAYFINDER_MCP_TOOLS,
+  buildWayfinderMcpConfig,
+  isWayfinderReadyEntry,
+} from "./wayfinder-mcp.ts";
 
 const STATE_ENTRY = "persistent-subagent-state";
 const RESULT_LIMIT = 50 * 1024;
@@ -104,6 +113,60 @@ function getCliPath(): string {
   const candidate = join(dirname(packageEntry), "cli.js");
   if (!existsSync(candidate)) throw new Error(`Could not locate Pi CLI at ${candidate}`);
   return candidate;
+}
+
+function getMcpAdapterPath(): string {
+  const requirePaths = [
+    import.meta.url,
+    join(getAgentDir(), "npm", "package.json"),
+  ];
+
+  for (const requirePath of requirePaths) {
+    try {
+      const packagePath = createRequire(requirePath).resolve("pi-mcp-adapter");
+      if (existsSync(packagePath)) return packagePath;
+    } catch {
+      // Try the next Pi/package-manager resolution root.
+    }
+  }
+
+  throw new Error(
+    "Wayfinder requires the pi-mcp-adapter package. Install pi-mcp-adapter in the Pi agent environment and restart Pi.",
+  );
+}
+
+function loadWayfinderMcpConfig(): Record<string, unknown> {
+  const configPath = join(getAgentDir(), "mcp.json");
+  if (!existsSync(configPath)) {
+    throw new Error(`Wayfinder requires an MCP configuration at ${configPath}`);
+  }
+
+  let input: unknown;
+  try {
+    input = JSON.parse(readFileSync(configPath, "utf8"));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Could not parse MCP configuration at ${configPath}: ${message}`);
+  }
+
+  return buildWayfinderMcpConfig(input);
+}
+
+async function prepareWayfinderMcpRuntime(promptDir: string): Promise<{
+  adapterPath: string;
+  configPath: string;
+  readyToken: string;
+}> {
+  const configPath = join(promptDir, "MCP.json");
+  await writeFile(configPath, JSON.stringify(loadWayfinderMcpConfig(), null, 2), {
+    encoding: "utf8",
+    mode: 0o600,
+  });
+  return {
+    adapterPath: getMcpAdapterPath(),
+    configPath,
+    readyToken: randomUUID(),
+  };
 }
 
 function truncate(text: string, limit = RESULT_LIMIT): string {
@@ -216,70 +279,109 @@ export default function persistentSubagents(pi: ExtensionAPI) {
     agent.model = configuration.model;
     emitStatus();
 
-    const promptFile = await makePromptFile(agent.id, profile.systemPrompt);
-    agent.promptDir = promptFile.dir;
-    const args = [
-      "--name",
-      `subagent:${agent.id}`,
-      "--no-extensions",
-      "--no-skills",
-      "--no-prompt-templates",
-      "--append-system-prompt",
-      promptFile.path,
-    ];
-    if (profile.tools?.length) args.push("--tools", profile.tools.join(","));
-    if (agent.sessionFile) args.push("--session", agent.sessionFile);
-
-    const client = new RpcClient({
-      cliPath: getCliPath(),
-      cwd: agent.cwd,
-      model: configuration.model,
-      args,
-    });
-    agent.client = client;
-
-    client.onEvent((event: any) => {
-      if (event.type === "agent_start") {
-        agent.status = "running";
-        agent.error = undefined;
-        emitStatus();
-      } else if (event.type === "message_end" && event.message?.role === "assistant") {
-        const text = event.message.content
-          ?.filter((part: any) => part.type === "text")
-          .map((part: any) => part.text)
-          .join("\n");
-        if (text) agent.lastResult = text;
-        if (event.message.model) agent.model = `${event.message.provider}/${event.message.model}`;
-      } else if (event.type === "agent_settled") {
-        agent.status = "idle";
-        const tasks = [...agent.currentTasks];
-        agent.currentTasks = [];
-        agent.startedAt = undefined;
-        persist(agent);
-        emitStatus();
-
-        if (!shuttingDown && agent.notify && tasks.length > 0) {
-          const result = truncate(agent.lastResult || "(no text output)");
-          pi.sendMessage(
-            {
-              customType: "persistent-subagent-completed",
-              content: `Subagent ${JSON.stringify(agent.id)} finished.\n\nTasks:\n${tasks.map((task) => `- ${task}`).join("\n")}\n\nResult:\n${result}`,
-              display: false,
-              details: { agentId: agent.id, profile: agent.profile, sessionFile: agent.sessionFile },
-            },
-            { deliverAs: "followUp", triggerTurn: true },
-          );
-        }
-      } else if (event.type === "extension_error") {
-        agent.error = event.error || "Child extension error";
-      }
-    });
+    let startupExtensionError: string | undefined;
+    let startupChecked = false;
 
     try {
+      const promptFile = await makePromptFile(agent.id, profile.systemPrompt);
+      agent.promptDir = promptFile.dir;
+      const wayfinderMcp = profile.name === "wayfinder"
+        ? await prepareWayfinderMcpRuntime(promptFile.dir)
+        : undefined;
+      const args = [
+        "--name",
+        `subagent:${agent.id}`,
+        "--no-extensions",
+        "--no-skills",
+        "--no-prompt-templates",
+        "--append-system-prompt",
+        promptFile.path,
+      ];
+      if (wayfinderMcp) {
+        args.push(
+          "--extension",
+          wayfinderMcp.adapterPath,
+          "--extension",
+          join(extensionDir, "wayfinder-mcp.ts"),
+          "--mcp-config",
+          wayfinderMcp.configPath,
+        );
+      }
+      const toolAllowlist = [
+        ...(profile.tools ?? []),
+        ...(wayfinderMcp ? WAYFINDER_MCP_TOOLS : []),
+      ];
+      if (toolAllowlist.length) args.push("--tools", [...new Set(toolAllowlist)].join(","));
+      if (agent.sessionFile) args.push("--session", agent.sessionFile);
+
+      const client = new RpcClient({
+        cliPath: getCliPath(),
+        cwd: agent.cwd,
+        model: configuration.model,
+        args,
+        env: wayfinderMcp
+          ? {
+              [WAYFINDER_MCP_DIRECT_SELECTORS_ENV]: WAYFINDER_MCP_DIRECT_SELECTORS.join(","),
+              [WAYFINDER_MCP_READY_TOKEN_ENV]: wayfinderMcp.readyToken,
+            }
+          : undefined,
+      });
+      agent.client = client;
+
+      client.onEvent((event: any) => {
+        if (event.type === "agent_start") {
+          agent.status = "running";
+          agent.error = undefined;
+          emitStatus();
+        } else if (event.type === "message_end" && event.message?.role === "assistant") {
+          const text = event.message.content
+            ?.filter((part: any) => part.type === "text")
+            .map((part: any) => part.text)
+            .join("\n");
+          if (text) agent.lastResult = text;
+          if (event.message.model) agent.model = `${event.message.provider}/${event.message.model}`;
+        } else if (event.type === "agent_settled") {
+          agent.status = "idle";
+          const tasks = [...agent.currentTasks];
+          agent.currentTasks = [];
+          agent.startedAt = undefined;
+          persist(agent);
+          emitStatus();
+
+          if (!shuttingDown && agent.notify && tasks.length > 0) {
+            const result = truncate(agent.lastResult || "(no text output)");
+            pi.sendMessage(
+              {
+                customType: "persistent-subagent-completed",
+                content: `Subagent ${JSON.stringify(agent.id)} finished.\n\nTasks:\n${tasks.map((task) => `- ${task}`).join("\n")}\n\nResult:\n${result}`,
+                display: false,
+                details: { agentId: agent.id, profile: agent.profile, sessionFile: agent.sessionFile },
+              },
+              { deliverAs: "followUp", triggerTurn: true },
+            );
+          }
+        } else if (event.type === "extension_error") {
+          agent.error = event.error || "Child extension error";
+          if (!startupChecked && wayfinderMcp) {
+            startupExtensionError = agent.error;
+          }
+        }
+      });
+
       await client.start();
       if (configuration.thinking) await client.setThinkingLevel(configuration.thinking);
       const state = await client.getState();
       agent.sessionFile = state.sessionFile;
+
+      if (wayfinderMcp) {
+        const entries = await client.getEntries();
+        const ready = entries.entries.some((entry) => isWayfinderReadyEntry(entry, wayfinderMcp.readyToken));
+        if (!ready) {
+          const reason = startupExtensionError || client.getStderr().trim() || "the startup guard did not report readiness";
+          throw new Error(`Wayfinder codebase-memory MCP startup failed: ${reason}`);
+        }
+      }
+      startupChecked = true;
       agent.status = state.isStreaming ? "running" : "idle";
       persist(agent);
       emitStatus();

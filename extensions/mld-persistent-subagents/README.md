@@ -19,6 +19,12 @@ thinking: medium
 Agent system instructions go here.
 ```
 
+The bundled `wayfinder` also uses the configured `codebase-memory-mcp` server.
+It receives only read-only graph exploration tools; indexing, deletion, ADR
+updates, trace ingestion, the generic `mcp` proxy, and `mcpScript` are disabled.
+The MCP adapter and server must be installed/configured or wayfinder startup
+fails rather than silently falling back.
+
 Agent settings are configured separately in `~/.pi/agent/pi-kit.json`:
 
 ```json
